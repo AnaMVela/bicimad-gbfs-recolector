@@ -1,0 +1,39 @@
+name: Recoger estado BiciMAD
+
+on:
+  schedule:
+    # Cada 15 minutos (hora UTC). En un repositorio PRIVADO cambia a "*/30 * * * *"
+    # para no pasar de los 2.000 minutos gratis al mes.
+    - cron: "*/15 * * * *"
+  workflow_dispatch: {}   # botón "Run workflow" para lanzarlo a mano
+
+permissions:
+  contents: write
+
+concurrency:
+  group: recolector
+  cancel-in-progress: false
+
+jobs:
+  foto:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Tomar foto de las estaciones
+        run: python recolector_actions.py
+
+      - name: Guardar en el repositorio
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add datos_gbfs
+          git diff --cached --quiet && exit 0
+          git commit -m "Foto BiciMAD $(date -u +%Y-%m-%dT%H:%MZ)"
+          git pull --rebase
+          git push
