@@ -1,10 +1,12 @@
 name: Recoger estado BiciMAD
 
+# GitHub retrasa mucho las ejecuciones programadas cortas (en la práctica, una cada ~2 h).
+# Por eso cada ejecución se queda trabajando 5,5 horas y toma una foto cada 15 minutos
+# (en :00, :15, :30 y :45). La programación horaria solo sirve para relanzarla:
+# si ya hay una en marcha, la nueva espera en cola y arranca en cuanto termina la anterior.
 on:
   schedule:
-    # Cada 15 minutos (hora UTC). En un repositorio PRIVADO cambia a "*/30 * * * *"
-    # para no pasar de los 2.000 minutos gratis al mes.
-    - cron: "*/15 * * * *"
+    - cron: "7 * * * *"
   workflow_dispatch: {}   # botón "Run workflow" para lanzarlo a mano
 
 permissions:
@@ -15,9 +17,9 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  foto:
+  fotos:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 350
     steps:
       - uses: actions/checkout@v4
 
@@ -25,15 +27,23 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Tomar foto de las estaciones
-        run: python recolector_actions.py
-
-      - name: Guardar en el repositorio
+      - name: Tomar una foto cada 15 minutos durante 5,5 horas
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add datos_gbfs
-          git diff --cached --quiet && exit 0
-          git commit -m "Foto BiciMAD $(date -u +%Y-%m-%dT%H:%MZ)"
-          git pull --rebase
-          git push
+          guardar() {
+            git add datos_gbfs
+            git diff --cached --quiet && return 0
+            git commit -q -m "Fotos BiciMAD hasta $(date -u +%Y-%m-%dT%H:%MZ)"
+            git pull -q --rebase && git push -q || echo "Fallo al subir; se reintenta en el siguiente guardado"
+          }
+          fin=$(( $(date +%s) + 330 * 60 ))
+          n=0
+          while [ "$(date +%s)" -lt "$fin" ]; do
+            python recolector_actions.py || echo "Fallo puntual al leer el feed"
+            n=$((n + 1))
+            # Sube a GitHub tras la primera foto y luego cada hora (4 fotos)
+            if [ $((n % 4)) -eq 1 ]; then guardar; fi
+            sleep $(( 900 - $(date +%s) % 900 ))
+          done
+          guardar

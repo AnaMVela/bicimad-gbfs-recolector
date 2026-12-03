@@ -1,11 +1,11 @@
 # Recolector BiciMAD (TFM)
 
-Guarda automáticamente, cada 15 minutos, el estado de todas las estaciones de BiciMAD
+Guarda automáticamente, cada 15 minutos (en :00, :15, :30 y :45 UTC), el estado de todas las estaciones de BiciMAD
 (bicis y anclajes libres) a partir del feed GBFS abierto de EMT Madrid:
 https://madrid.publicbikesystem.net/customer/gbfs/v2/gbfs.json
 
 - `recolector_actions.py`: toma una foto y la guarda en `datos_gbfs/AAAA-MM-DD/HHMM.csv.gz` (hora UTC).
-- `.github/workflows/recoger.yml`: lo ejecuta GitHub Actions cada 15 minutos.
+- `.github/workflows/recoger.yml`: GitHub Actions lo relanza cada hora; cada ejecución dura 5,5 horas y toma una foto cada 15 minutos (GitHub retrasa mucho las ejecuciones programadas cortas).
 - `unir_fotos.py`: une todas las fotos en una tabla para el análisis.
 
 Notas:
